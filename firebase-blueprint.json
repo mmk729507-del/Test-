@@ -1,0 +1,128 @@
+{
+  "entities": {
+    "Lead": {
+      "title": "Lead",
+      "description": "Inquiry from a potential partner or client.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "description": "The full name of the lead."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The contact email address."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "The contact phone number."
+        },
+        "solutionArea": {
+          "type": "string",
+          "enum": [
+            "Process Automation",
+            "Custom AI Development",
+            "Data Analytics",
+            "Conversational AI"
+          ],
+          "description": "The area of interest for the AI solution."
+        },
+        "brief": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "A short summary of the project goals."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the lead was created."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "new",
+            "contacted",
+            "archived"
+          ],
+          "description": "The current status of the lead."
+        }
+      },
+      "required": [
+        "fullName",
+        "email",
+        "phoneNumber",
+        "solutionArea",
+        "brief",
+        "createdAt",
+        "status"
+      ]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "A user with administrative privileges.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 255,
+          "description": "The email address of the admin."
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the admin was added."
+        }
+      },
+      "required": [
+        "email",
+        "addedAt"
+      ]
+    },
+    "News": {
+      "title": "News",
+      "description": "Latest announcements and insights.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Headline of the news article."
+        },
+        "content": {
+          "type": "string",
+          "description": "Body content of the article."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["AI Insights", "Company News", "Tech Trends", "Case Study"],
+          "description": "Category of the article."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "URL to a banner image."
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the article was published."
+        }
+      },
+      "required": ["title", "content", "category", "publishedAt"]
+    }
+  },
+  "firestore": {
+    "/leads/{leadId}": {
+      "schema": "Lead",
+      "description": "Collection of business leads."
+    },
+    "/admins/{adminId}": {
+      "schema": "Admin",
+      "description": "Authorized administrators."
+    },
+    "/news/{newsId}": {
+      "schema": "News",
+      "description": "Public news articles."
+    }
+  }
+}

@@ -1,0 +1,114 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Auth tokens NEVER contain custom claims. explicitly looking up roles using exists().
+    function isAdmin() {
+      return isEmailVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email in ['mmk729507@gmail.com', 'karimelfaramawy6@gmail.com']
+      );
+    }
+
+    // Helper for cost-optimized list checks (avoiding exists() in list blocks per Pillar 8 where possible)
+    function canListLeads() {
+      return isEmailVerified() && (
+        request.auth.token.email in ['mmk729507@gmail.com', 'karimelfaramawy6@gmail.com'] ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validations ---
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['fullName', 'email', 'phoneNumber', 'solutionArea', 'brief', 'createdAt', 'status']) &&
+             data.keys().size() == 7 &&
+             data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 200 &&
+             data.email is string && data.email.size() > 0 && data.email.size() <= 200 &&
+             data.phoneNumber is string && data.phoneNumber.size() > 0 && data.phoneNumber.size() <= 50 &&
+             data.solutionArea is string && data.solutionArea in ['Process Automation', 'Custom AI Development', 'Data Analytics', 'Conversational AI'] &&
+             data.brief is string && data.brief.size() > 0 && data.brief.size() <= 5000 &&
+             data.status is string && data.status in ['new', 'contacted', 'archived'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidNews(data) {
+      return data.keys().hasAll(['title', 'content', 'category', 'publishedAt', 'imageUrl']) &&
+             data.keys().size() == 5 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 300 &&
+             data.content is string && data.content.size() > 0 && data.content.size() <= 10000 &&
+             data.category is string && data.category in ['AI Insights', 'Company News', 'Tech Trends', 'Case Study'] &&
+             data.imageUrl is string &&
+             data.publishedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /news/{newsId} {
+      allow read: if true; // News is public
+      
+      allow create: if isAdmin() && 
+                      isValidId(newsId) && 
+                      isValidNews(incoming()) && 
+                      incoming().publishedAt == request.time;
+      
+      allow update: if isAdmin() && 
+                      isValidId(newsId) &&
+                      isValidNews(incoming()) && 
+                      incoming().publishedAt == existing().publishedAt &&
+                      incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'imageUrl']);
+                      
+      allow delete: if isAdmin() && isValidId(newsId);
+    }
+
+    match /leads/{leadId} {
+      allow get: if isAdmin() && isValidId(leadId);
+      allow list: if canListLeads();
+      
+      allow create: if isValidId(leadId) && 
+                      isValidLead(incoming()) && 
+                      incoming().status == 'new' && 
+                      incoming().createdAt == request.time;
+      
+      allow update: if isAdmin() && 
+                      isValidId(leadId) &&
+                      isValidLead(incoming()) && 
+                      incoming().createdAt == existing().createdAt &&
+                      incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'phoneNumber', 'solutionArea', 'brief', 'status']);
+                      
+      allow delete: if isAdmin() && isValidId(leadId);
+    }
+
+    match /admins/{adminId} {
+      allow read: if isAdmin() && isValidId(adminId);
+      // Admins are initialized via console/server-side only.
+      allow write: if false; 
+    }
+  }
+}
