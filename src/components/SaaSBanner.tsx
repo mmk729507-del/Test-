@@ -2,12 +2,81 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Layers, Rocket, Shield, Zap, Globe, Cpu } from 'lucide-react';
 
+const TypedCode = ({ phrases }: { phrases: string[] }) => {
+  const [displayText, setDisplayText] = React.useState<string[]>(phrases.map(() => ""));
+  const [isHovered, setIsHovered] = React.useState(false);
+  const [activeLine, setActiveLine] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!isHovered) {
+      setDisplayText(phrases.map(() => ""));
+      setActiveLine(0);
+      return;
+    }
+
+    let line = 0;
+    let char = 0;
+    const interval = setInterval(() => {
+      if (line >= phrases.length) {
+        clearInterval(interval);
+        return;
+      }
+
+      const currentPhrase = phrases[line];
+      if (char <= currentPhrase.length) {
+        setDisplayText(prev => {
+          const next = [...prev];
+          next[line] = currentPhrase.slice(0, char);
+          return next;
+        });
+        char++;
+      } else {
+        line++;
+        char = 0;
+        setActiveLine(line);
+      }
+    }, 20);
+
+    return () => clearInterval(interval);
+  }, [isHovered, phrases]);
+
+  return (
+    <div 
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      className="font-mono text-[8px] text-white/40 space-y-1 flex-1 cursor-crosshair mt-4"
+    >
+      {displayText.map((text, i) => (
+        <div key={i} className={i === phrases.length - 1 ? "text-secondary" : ""}>
+          {text}{isHovered && activeLine === i && <span className="animate-pulse">_</span>}
+        </div>
+      ))}
+      {!isHovered && (
+        <motion.div 
+          animate={{ opacity: [0.3, 0.6, 0.3] }}
+          transition={{ duration: 2, repeat: Infinity }}
+          className="italic text-white/20"
+        >
+          // HOVER_FOR_SOURCE_INJECTION
+        </motion.div>
+      )}
+    </div>
+  );
+};
+
 export default function SaaSBanner() {
   const features = [
     { icon: Zap, label: "Low Latency" },
     { icon: Shield, label: "Enterprise Security" },
     { icon: Globe, label: "Global Scale" },
     { icon: Cpu, label: "AI Optimized" }
+  ];
+
+  const codePhrases = [
+    "DEPLOYING_NAMESPACE: ENTERPRISE_PROD",
+    "CONNECTING_DB_CLUSTER_US_WEST_1... OK",
+    "SSL_READY_V2... SUCCESS",
+    "MONITORING_ACTIVE_LOAD: 0.04ms"
   ];
 
   return (
@@ -89,12 +158,7 @@ export default function SaaSBanner() {
                       </div>
                     </div>
                     {/* Simulated code / data stream */}
-                    <div className="font-mono text-[8px] text-white/10 space-y-1">
-                      <div>DEPLOYING_NAMESPACE: ENTERPRISE_PROD</div>
-                      <div>CONNECTING_DB_CLUSTER_US_WEST_1... OK</div>
-                      <div>SSL_READY_V2... SUCCESS</div>
-                      <div className="text-secondary/30">MONITORING_ACTIVE_LOAD: 0.04ms</div>
-                    </div>
+                    <TypedCode phrases={codePhrases} />
                   </div>
                 </div>
 
